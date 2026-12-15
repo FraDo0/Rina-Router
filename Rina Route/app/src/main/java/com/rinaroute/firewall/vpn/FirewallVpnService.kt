@@ -38,13 +38,43 @@ class FirewallVpnService : VpnService() {
 
     private val appRuleManager = AppRuleManager()
 
+    // Tracks session lifetime so a TUN that keeps dying right after being
+    // established is reported as a conflict instead of being revived forever.
+    @Volatile
+    private var lastEstablishAt = 0L
+
+    @Volatile
+    private var shortLivedSessions = 0
+
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
         packetEngine = PacketEngine(this) {
             // The TUN read failed or hit EOF while the firewall should still be
-            // running. Re-establish instead of leaving blocked apps unprotected.
+            // running. Re-establish instead of leaving blocked apps unprotected
+            // — unless this keeps happening within seconds of establishment,
+            // which means something else is tearing the VPN down (typically
+            // another VPN app taking the single system VPN slot). Reviving
+            // forever turns that conflict into a 1 Hz connect/disconnect war
+            // that burns CPU and heats the device; surface it as an error.
             serviceScope.launch {
+                val livedMs = System.currentTimeMillis() - lastEstablishAt
+                if (livedMs < SHORT_SESSION_MS) {
+                    shortLivedSessions++
+                } else {
+                    shortLivedSessions = 0
+                }
+                if (shortLivedSessions >= MAX_SHORT_LIVED_SESSIONS) {
+                    shortLivedSessions = 0
+                    Log.e(TAG, "TUN torn down $MAX_SHORT_LIVED_SESSIONS times within seconds; another VPN app may be active.")
+                    PreferencesRepository(applicationContext).setVpnActive(false)
+                    VpnController.updateState(
+                        VpnState.Error("VPN keeps being torn down — another VPN app may be active.")
+                    )
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                    return@launch
+                }
                 delay(TUN_REVIVE_DELAY_MS)
                 establishVpn(maxAttempts = 2)
             }
@@ -165,6 +195,7 @@ class FirewallVpnService : VpnService() {
         vpnInterface?.close()
         vpnInterface = builder.establish() ?: return false
 
+        lastEstablishAt = System.currentTimeMillis()
         packetEngine?.start(vpnInterface!!)
         ConnectionLogger.setActive(true)
 
@@ -260,5 +291,7 @@ class FirewallVpnService : VpnService() {
         private const val ESTABLISH_ATTEMPTS = 3
         private const val ESTABLISH_BACKOFF_MS = 1000L
         private const val TUN_REVIVE_DELAY_MS = 500L
+        private const val SHORT_SESSION_MS = 2000L
+        private const val MAX_SHORT_LIVED_SESSIONS = 5
     }
 }
