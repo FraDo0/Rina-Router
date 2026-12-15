@@ -31,11 +31,6 @@ Because dropped packets are never answered, a blocked app doesn't get an error s
 - **Obsidian / Emerald themes** — dark and light, switchable in-app
 - **No internet permission abuse** — the app itself collects nothing and phones home nowhere
 
-## Interactive prototype
-
-The [`UI/`](UI/) folder holds the design prototypes the app was built from, including
-[`rina_route_prototype_demo.html`](UI/rina_route_prototype_demo.html) — a fully interactive, single-file sandbox of the interface. Open it in any browser: every metric, packet and log is simulated locally.
-
 ## Tech stack
 
 | Layer | Choice |
@@ -59,7 +54,6 @@ The [`UI/`](UI/) folder holds the design prototypes the app was built from, incl
 │       ├── firewall/                 # PacketEngine, AppRuleManager, ConnectionLogger
 │       ├── ui/                       # Compose screens: dashboard, apps, logs, settings
 │       └── vpn/                      # FirewallVpnService (TUN), BootReceiver
-└── UI/                               # HTML design prototypes + sandbox demo
 ```
 
 ## Building
