@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rina Router</string>
+    <string name="vpn_service_notification_channel">Rina Router VPN Status</string>
+    <string name="vpn_service_active">Rina Router Firewall Active</string>
+    <string name="vpn_service_subtext">Monitoring and filtering application network traffic</string>
+</resources>
