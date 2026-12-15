@@ -56,11 +56,29 @@ class FirewallVpnService : VpnService() {
             ACTION_START -> startFirewall()
             ACTION_STOP -> stopFirewall()
             ACTION_RELOAD -> startFirewall()
-            else -> startFirewall() // START_STICKY restart delivers a null intent
+            else -> onStickyRestart() // START_STICKY restart delivers a null intent
         }
         // Sticky so the system recreates the service after a process death and
         // the firewall does not silently stay down.
         return START_STICKY
+    }
+
+    /**
+     * A sticky restart must not blind-retry: if establish keeps failing (e.g.
+     * VPN consent missing/revoked at the system level), retrying on every
+     * restart becomes a connect/disconnect loop that burns CPU and battery.
+     * Re-arm only when the user had actually armed the shield.
+     */
+    private fun onStickyRestart() {
+        serviceScope.launch {
+            val wasArmed = PreferencesRepository(applicationContext).isVpnActiveFlow.first()
+            if (wasArmed) {
+                startFirewall()
+            } else {
+                VpnController.updateState(VpnState.Stopped)
+                stopSelf()
+            }
+        }
     }
 
     private fun startFirewall() {
@@ -82,6 +100,9 @@ class FirewallVpnService : VpnService() {
                 delay(ESTABLISH_BACKOFF_MS * (attempt + 1))
             }
             Log.e(TAG, "Failed to establish VPN interface after $maxAttempts attempts.")
+            // Clear the armed flag so the sticky restart below stays down
+            // instead of re-entering the failing establish loop.
+            PreferencesRepository(applicationContext).setVpnActive(false)
             VpnController.updateState(
                 VpnState.Error("Failed to establish VPN interface after $maxAttempts attempts.")
             )
