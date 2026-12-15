@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import com.rinaroute.firewall.ui.MainScreen
+import com.rinaroute.firewall.ui.theme.RinaRouteTheme
 import com.rinaroute.firewall.vpn.VpnController
 
 class MainActivity : ComponentActivity() {
@@ -33,9 +34,13 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MainScreen(
-                onRequestVpnPermission = { requestVpnPermission() }
-            )
+            val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            androidx.compose.runtime.remember { com.rinaroute.firewall.ui.theme.ThemeController.initialize(systemDark) }
+            RinaRouteTheme {
+                MainScreen(
+                    onRequestVpnPermission = { requestVpnPermission() }
+                )
+            }
         }
     }
 

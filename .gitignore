@@ -12,9 +12,21 @@ captures/
 
 # Local machine config (contains SDK paths / signing credentials)
 local.properties
+local.properties.windows
 keystore.properties
+
+# Signing material — never commit keystores
+*.jks
+*.keystore
 
 # Build outputs
 *.apk
 *.aab
 *.ap_
+
+# Profiling & crash artifacts
+*.hprof
+
+# OS noise
+.DS_Store
+Thumbs.db

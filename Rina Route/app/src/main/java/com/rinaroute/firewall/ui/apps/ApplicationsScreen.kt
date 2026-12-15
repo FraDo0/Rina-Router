@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,22 +37,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rinaroute.firewall.ui.components.AppItem
-import com.rinaroute.firewall.ui.components.FilterPill
 import com.rinaroute.firewall.ui.components.SearchBar
-import com.rinaroute.firewall.ui.components.tactileClick
-import com.rinaroute.firewall.ui.theme.rinaColors
+import com.rinaroute.firewall.ui.theme.Emerald500
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ApplicationsScreen(
     viewModel: ApplicationsViewModel = viewModel()
 ) {
-    val c = rinaColors()
     val appItems by viewModel.appItems.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val filter by viewModel.selectedFilter.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-    val counts by viewModel.categoryCounts.collectAsState()
+    val counts by viewModel.filterCounts.collectAsState()
 
     Column(
         modifier = Modifier
@@ -61,85 +59,87 @@ fun ApplicationsScreen(
         Spacer(modifier = Modifier.height(6.dp))
 
         // Search + compact bulk actions
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             SearchBar(
                 query = searchQuery,
                 onQueryChange = { viewModel.searchQuery.value = it },
                 placeholder = "Search apps...",
                 modifier = Modifier.weight(1f)
             )
-
+            Spacer(modifier = Modifier.width(8.dp))
             BulkActionButton(
                 label = "Allow",
-                icon = { Icon(Icons.Default.Check, contentDescription = null, tint = c.emerald, modifier = Modifier.size(14.dp)) },
-                onClick = { viewModel.allowAllFiltered() }
-            )
+                icon = { Icon(Icons.Filled.Check, null, tint = Emerald500, modifier = Modifier.size(13.dp)) },
+                tint = Emerald500
+            ) { viewModel.allowAll() }
+            Spacer(modifier = Modifier.width(6.dp))
             BulkActionButton(
                 label = "Block",
-                icon = { Icon(Icons.Default.Block, contentDescription = null, tint = c.rose, modifier = Modifier.size(14.dp)) },
-                onClick = { viewModel.blockAllFiltered() }
-            )
+                icon = { Icon(Icons.Filled.Block, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(13.dp)) },
+                tint = MaterialTheme.colorScheme.error
+            ) { viewModel.blockAll() }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Wrapping filter chips with live counts
+        // Filter chips with counts (wrapping)
         FlowRow(
-            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp, bottom = 8.dp)
         ) {
-            AppFilter.values().forEach { f ->
+            val countFor: (AppFilter) -> Int = {
+                when (it) {
+                    AppFilter.ALL -> counts.all
+                    AppFilter.USER -> counts.user
+                    AppFilter.SYSTEM -> counts.system
+                    AppFilter.BLOCKED -> counts.blocked
+                    AppFilter.ALLOWED -> counts.allowed
+                }
+            }
+            AppFilter.values().forEach { itemFilter ->
                 FilterPill(
-                    label = f.name.lowercase().replaceFirstChar { it.uppercase() },
-                    count = counts[f],
-                    isActive = filter == f,
-                    onClick = { viewModel.selectedFilter.value = f }
+                    label = itemFilter.name.lowercase().replaceFirstChar { c -> c.uppercase() },
+                    count = countFor(itemFilter),
+                    selected = filter == itemFilter,
+                    onClick = { viewModel.selectedFilter.value = itemFilter }
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        when {
-            isLoading -> Box(
+        if (isLoading) {
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = c.emerald)
+                CircularProgressIndicator(color = Emerald500)
             }
-
-            appItems.isEmpty() -> Box(
+        } else if (appItems.isEmpty()) {
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = c.surface,
-                    border = BorderStroke(1.dp, c.hairline)
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Text(
                         text = "No matching packages found.",
-                        modifier = Modifier
-                            .padding(horizontal = 24.dp, vertical = 32.dp),
+                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 28.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.5.sp,
-                        color = c.textSecondary,
                         textAlign = TextAlign.Center
                     )
                 }
             }
-
-            else -> LazyColumn(
+        } else {
+            LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -165,26 +165,55 @@ fun ApplicationsScreen(
 private fun BulkActionButton(
     label: String,
     icon: @Composable () -> Unit,
+    tint: Color,
     onClick: () -> Unit
 ) {
-    val c = rinaColors()
     Surface(
-        modifier = Modifier.tactileClick(onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = c.surface,
-        border = BorderStroke(1.dp, c.hairline)
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        onClick = onClick
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             icon()
             Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = label,
+                color = tint,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = c.textPrimary
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun FilterPill(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = if (selected) Emerald500 else MaterialTheme.colorScheme.surface,
+        border = if (!selected) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = count.toString(),
+                color = if (selected) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold
             )
         }
     }

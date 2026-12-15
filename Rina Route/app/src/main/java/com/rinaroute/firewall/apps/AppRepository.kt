@@ -8,30 +8,7 @@ import kotlinx.coroutines.withContext
 
 class AppRepository(private val context: Context) {
 
-    companion object {
-        // Full package scans (labels + icons for every installed app) are
-        // expensive, and establish() can run several times in quick succession
-        // (rule reloads, TUN revives, system restarts). Serve a short-lived
-        // snapshot instead of rescanning on every attempt — repeated scans
-        // showed up as CPU burn / device heat on ColorOS devices.
-        @Volatile
-        private var cachedApps: List<InstalledApp>? = null
-
-        @Volatile
-        private var cachedAt: Long = 0L
-
-        private const val CACHE_TTL_MS = 30_000L
-    }
-
-    suspend fun getInstalledApps(): List<InstalledApp> {
-        val now = System.currentTimeMillis()
-        return cachedApps?.takeIf { now - cachedAt < CACHE_TTL_MS } ?: scanInstalledApps().also { fresh ->
-            cachedApps = fresh
-            cachedAt = now
-        }
-    }
-
-    private suspend fun scanInstalledApps(): List<InstalledApp> = withContext(Dispatchers.IO) {
+    suspend fun getInstalledApps(): List<InstalledApp> = withContext(Dispatchers.IO) {
         val pm = context.packageManager
         val selfPackage = context.packageName
 

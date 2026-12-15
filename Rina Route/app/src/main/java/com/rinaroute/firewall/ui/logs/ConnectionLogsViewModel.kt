@@ -16,53 +16,42 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class LogFilter {
-    ALL, BLOCKED, ALLOWED, IPV6, TCP
+enum class LogFilter(val displayName: String) {
+    ALL("All"),
+    BLOCKED("Blocked"),
+    ALLOWED("Allowed"),
+    IPV6("IPv6"),
+    TCP("TCP")
 }
 
 class ConnectionLogsViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val prefs = (application as RinaApplication).preferencesRepository
+    private val app = application as RinaApplication
 
     val searchQuery = MutableStateFlow("")
     val selectedFilter = MutableStateFlow(LogFilter.ALL)
-    val isLive = MutableStateFlow(true)
-
-    // Snapshot frozen the moment live streaming pauses.
-    @Volatile
-    private var pausedSnapshot: List<ConnectionLog> = emptyList()
+    val liveStream = MutableStateFlow(true)
 
     val logs: StateFlow<List<ConnectionLog>> = combine(
         ConnectionLogger.logsState,
-        prefs.logBlockedOnlyFlow,
         searchQuery,
-        selectedFilter,
-        isLive
-    ) { logList, blockedOnly, query, filter, live ->
-        val filtered = logList.filter { log ->
-            // The "Log blocked connections only" setting actually filters here.
-            if (blockedOnly && log.isAllowed) return@filter false
+        selectedFilter
+    ) { logList, query, filter ->
+        logList.filter { log ->
+            val matchesQuery = query.isEmpty() ||
+                    log.appName.contains(query, ignoreCase = true) ||
+                    log.packageName.contains(query, ignoreCase = true) ||
+                    log.destAddress.contains(query, ignoreCase = true)
 
             val matchesFilter = when (filter) {
                 LogFilter.ALL -> true
                 LogFilter.BLOCKED -> !log.isAllowed
                 LogFilter.ALLOWED -> log.isAllowed
-                LogFilter.IPV6 -> log.destAddress.count { it == ':' } >= 2
+                LogFilter.IPV6 -> log.destAddress.contains(":")
                 LogFilter.TCP -> log.protocol == "TCP"
             }
-            if (!matchesFilter) return@filter false
 
-            query.isEmpty() ||
-                    log.appName.contains(query, ignoreCase = true) ||
-                    log.packageName.contains(query, ignoreCase = true) ||
-                    log.destAddress.contains(query, ignoreCase = true)
-        }
-
-        if (live) {
-            pausedSnapshot = filtered
-            filtered
-        } else {
-            pausedSnapshot
+            matchesQuery && matchesFilter
         }
     }.stateIn(
         scope = viewModelScope,
@@ -71,23 +60,19 @@ class ConnectionLogsViewModel(application: Application) : AndroidViewModel(appli
     )
 
     fun toggleLiveStream() {
-        isLive.value = !isLive.value
+        liveStream.value = !liveStream.value
     }
 
-    /** Persists an allow/block rule straight from a packet detail sheet. */
-    fun setAppAllowed(packageName: String, allowed: Boolean) {
+    fun togglePackageRule(packageName: String, currentAllowed: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
-            (getApplication<RinaApplication>())
-                .firewallDatabase.firewallDao()
-                .insertOrUpdateRule(
-                    FirewallRuleEntity(packageName = packageName, isAllowed = allowed)
-                )
+            app.firewallDatabase.firewallDao().insertOrUpdateRule(
+                FirewallRuleEntity(packageName = packageName, isAllowed = !currentAllowed)
+            )
             VpnController.reloadRules(getApplication())
         }
     }
 
     fun clearLogs() {
         ConnectionLogger.clearLogs()
-        pausedSnapshot = emptyList()
     }
 }

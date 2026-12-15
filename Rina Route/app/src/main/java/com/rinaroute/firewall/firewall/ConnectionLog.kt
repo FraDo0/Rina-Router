@@ -8,5 +8,6 @@ data class ConnectionLog(
     val protocol: String, // "TCP", "UDP", etc.
     val destAddress: String,
     val destPort: Int,
-    val isAllowed: Boolean
+    val isAllowed: Boolean,
+    val bytes: Long = 0L
 )

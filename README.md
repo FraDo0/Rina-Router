@@ -1,0 +1,108 @@
+# Rina Route
+
+**Local VPN app-level firewall for Android** — decide, app by app, which software on your phone is allowed to reach the internet.
+
+v1.0.1 · Developed By: FraDo
+
+---
+
+## What it is
+
+Rina Route is an offline-first firewall that runs as a local VPN on your device. No root, no cloud, no accounts, no telemetry — every packet is evaluated on-device and nothing about you ever leaves the phone.
+
+When the shield is armed, Android routes the traffic of **blocked** apps into a local TUN interface instead of the real network. Rina Route inspects what arrives, attributes it to the app that sent it, and drops it.
+
+## How it works
+
+1. **Route** — Apps marked *blocked* are steered into a local VPN tunnel (`TUN0`) using Android's `VpnService`. No root required.
+2. **Inspect** — The packet engine parses every IPv4/IPv6 packet (TCP, UDP, ICMP), resolves the owning app by UID, and checks it against your allow/block rules (Room + DataStore).
+3. **Drop** — Intercepted packets are logged, then dropped. They are **never written back** to the tunnel.
+
+Because dropped packets are never answered, a blocked app doesn't get an error screen — it simply finds no network.
+
+## Features
+
+- **Per-app firewall rules** — allow or block internet access for any installed app, individually or in bulk
+- **Two firewall modes** — *Block Selected* (default-deny only the chosen) and *Allow Selected* (strict whitelist)
+- **Live dashboard** — shield orb to arm/pause, rolling **MB/s throughput** badge, 15-second KB/s sparkline, blocked/allowed/total counters
+- **Connection logs** — live packet stream with LIVE/PAUSED freeze and auto-scroll-to-live; tap any entry for the packet inspector (destination socket, transport stack, timestamp) and toggle its app's rule on the spot
+- **IPv6 dual-stack** filtering (toggleable)
+- **Auto-start on boot** (toggleable)
+- **Obsidian / Emerald themes** — dark and light, switchable in-app
+- **No internet permission abuse** — the app itself collects nothing and phones home nowhere
+
+## Interactive prototype
+
+The [`UI/`](UI/) folder holds the design prototypes the app was built from, including
+[`rina_route_prototype_demo.html`](UI/rina_route_prototype_demo.html) — a fully interactive, single-file sandbox of the interface. Open it in any browser: every metric, packet and log is simulated locally.
+
+## Tech stack
+
+| Layer | Choice |
+| --- | --- |
+| Language | Kotlin 2.0, JDK 17 |
+| UI | Jetpack Compose (BOM 2024.08.00), Material 3, Navigation Compose |
+| Architecture | MVVM (ViewModel + StateFlow), single-activity |
+| Persistence | Room 2.6.1 (KSP) for rules, DataStore Preferences for settings |
+| Async | Kotlin Coroutines |
+| Images | Coil 2.7 |
+| Build | Gradle 9.6.0, AGP 8.5.2 |
+
+## Project structure
+
+```
+.
+├── Rina Route/                       # Android Studio project
+│   └── app/src/main/java/com/rinaroute/firewall/
+│       ├── apps/                     # installed-app scanning
+│       ├── data/                     # Room database, DAOs, DataStore
+│       ├── firewall/                 # PacketEngine, AppRuleManager, ConnectionLogger
+│       ├── ui/                       # Compose screens: dashboard, apps, logs, settings
+│       └── vpn/                      # FirewallVpnService (TUN), BootReceiver
+└── UI/                               # HTML design prototypes + sandbox demo
+```
+
+## Building
+
+Requirements: JDK 17 and the Android SDK (API 35).
+
+```bash
+# point local.properties at your SDK (or set ANDROID_HOME)
+echo "sdk.dir=/path/to/Android/Sdk" > local.properties
+
+# debug build
+./gradlew :app:assembleDebug
+
+# APK lands here
+Rina Route/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Install on a connected device:
+
+```bash
+adb install -r "Rina Route/app/build/outputs/apk/debug/app-debug.apk"
+```
+
+## Usage
+
+1. Launch **Rina Route** and grant the VPN permission when prompted.
+2. Tap the shield orb to arm the firewall.
+3. Open the **Apps** tab and mark which apps get internet (or don't, depending on mode).
+4. Pick the mode in **Settings** — *Block Selected* (default) or *Allow Selected* (strict).
+5. Watch live traffic in **Dashboard** and drill into individual connections in **Logs**.
+
+## Permissions & privacy
+
+| Permission | Why |
+| --- | --- |
+| `BIND_VPN_SERVICE` | Runs the local filtering tunnel |
+| `QUERY_ALL_PACKAGES` | Lists installed apps so you can set rules per app |
+| `FOREGROUND_SERVICE` (+ special use) | Keeps the firewall alive while armed |
+| `POST_NOTIFICATIONS` | Shows the persistent "shield armed" notification |
+| `RECEIVE_BOOT_COMPLETED` | Optional auto-start on boot |
+
+Rina Route has no analytics, no ads, no network endpoints of its own. Rules, logs and counters live only on your device.
+
+## License
+
+Released under the [MIT License](LICENSE) · © 2026 FraDo

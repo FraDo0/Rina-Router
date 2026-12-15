@@ -53,4 +53,17 @@ class AppRuleManager {
         }
     }
 
+    /**
+     * Determines if a UID is allowed based on package mapping and mode.
+     */
+    fun isUidAllowed(
+        uidPackages: List<String>,
+        dbRulesMap: Map<String, FirewallRuleEntity>,
+        mode: FirewallMode
+    ): Boolean {
+        if (uidPackages.isEmpty()) {
+            return mode == FirewallMode.BLOCK_SELECTED
+        }
+        return uidPackages.any { isPackageAllowed(it, dbRulesMap, mode) }
+    }
 }

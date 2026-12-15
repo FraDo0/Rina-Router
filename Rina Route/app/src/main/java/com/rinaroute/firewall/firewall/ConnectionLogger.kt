@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.coroutines.coroutineContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -35,49 +34,40 @@ object ConnectionLogger {
     // Deduplicate identical packet flows within a short window to prevent UI stutter
     private val activeFlows = ConcurrentHashMap<String, Long>()
     private const val FLOW_COOL_DOWN_MS = 800L
-    private const val MAX_ACTIVE_FLOWS = 800
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var updateJob: Job? = null
     private val pendingLogs = ConcurrentLinkedQueue<ConnectionLog>()
 
-    /**
-     * Runs the batch emitter only while the firewall is active so the loop
-     * does not keep polling (and burning battery) after the VPN stops.
-     */
-    fun setActive(active: Boolean) {
-        if (active) {
-            if (updateJob?.isActive != true) {
-                updateJob = scope.launch { runBatchEmitter() }
-            }
-        } else {
-            updateJob?.cancel()
-            updateJob = null
-        }
+    init {
+        startBatchEmitter()
     }
 
-    private suspend fun runBatchEmitter() {
-        while (coroutineContext.isActive) {
-            delay(150) // Emit UI updates every 150ms for smooth 60fps rendering
-            if (pendingLogs.isNotEmpty()) {
-                var newTotal = 0L
-                var newBlocked = 0L
-                var newAllowed = 0L
+    private fun startBatchEmitter() {
+        updateJob?.cancel()
+        updateJob = scope.launch {
+            while (isActive) {
+                delay(150) // Emit UI updates every 150ms for smooth 60fps rendering
+                if (pendingLogs.isNotEmpty()) {
+                    var newTotal = 0L
+                    var newBlocked = 0L
+                    var newAllowed = 0L
 
-                while (pendingLogs.isNotEmpty()) {
-                    val log = pendingLogs.poll() ?: break
-                    queue.addFirst(log)
-                    while (queue.size > MAX_LOG_CAPACITY) {
-                        queue.removeLast()
+                    while (pendingLogs.isNotEmpty()) {
+                        val log = pendingLogs.poll() ?: break
+                        queue.addFirst(log)
+                        while (queue.size > MAX_LOG_CAPACITY) {
+                            queue.removeLast()
+                        }
+                        newTotal++
+                        if (log.isAllowed) newAllowed++ else newBlocked++
                     }
-                    newTotal++
-                    if (log.isAllowed) newAllowed++ else newBlocked++
-                }
 
-                _totalConnections.value += newTotal
-                _blockedConnections.value += newBlocked
-                _allowedConnections.value += newAllowed
-                _logsState.value = queue.toList()
+                    _totalConnections.value += newTotal
+                    _blockedConnections.value += newBlocked
+                    _allowedConnections.value += newAllowed
+                    _logsState.value = queue.toList()
+                }
             }
         }
     }
@@ -89,10 +79,8 @@ object ConnectionLogger {
 
         if (now - lastLogged > FLOW_COOL_DOWN_MS) {
             activeFlows[flowKey] = now
-            if (activeFlows.size > MAX_ACTIVE_FLOWS) {
-                // Evict only entries past their cooldown instead of clearing
-                // everything, which caused bursts of duplicate log rows.
-                activeFlows.entries.removeIf { now - it.value > FLOW_COOL_DOWN_MS }
+            if (activeFlows.size > 800) {
+                activeFlows.clear()
             }
             pendingLogs.add(log)
         }

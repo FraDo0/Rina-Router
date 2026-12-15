@@ -19,6 +19,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val firewallMode = prefs.firewallModeFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "BLOCK_SELECTED")
 
+    val isIpv6Enabled = prefs.isIpv6EnabledFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
     val autoStartBoot = prefs.autoStartOnBootFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
@@ -28,6 +31,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setFirewallMode(mode: String) {
         viewModelScope.launch {
             prefs.setFirewallMode(mode)
+            VpnController.reloadRules(getApplication())
+        }
+    }
+
+    fun setIpv6Enabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefs.setIpv6Enabled(enabled)
             VpnController.reloadRules(getApplication())
         }
     }

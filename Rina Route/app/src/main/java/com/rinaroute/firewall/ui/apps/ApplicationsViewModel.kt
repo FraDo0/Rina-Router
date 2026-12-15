@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -25,6 +24,14 @@ enum class AppFilter {
 data class AppRuleItem(
     val app: InstalledApp,
     val isAllowed: Boolean
+)
+
+data class AppFilterCounts(
+    val all: Int = 0,
+    val user: Int = 0,
+    val system: Int = 0,
+    val blocked: Int = 0,
+    val allowed: Int = 0
 )
 
 class ApplicationsViewModel(application: Application) : AndroidViewModel(application) {
@@ -44,35 +51,6 @@ class ApplicationsViewModel(application: Application) : AndroidViewModel(applica
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "BLOCK_SELECTED")
 
     private val dbRulesFlow = firewallDao.getAllRulesFlow()
-
-    // Effective rule state for every installed app (unfiltered) — feeds the
-    // category counts shown on the filter chips.
-    private val allItems: StateFlow<List<AppRuleItem>> = combine(
-        _installedApps,
-        dbRulesFlow,
-        modeFlow
-    ) { apps, dbRules, modeString ->
-        val mode = if (modeString == "ALLOW_SELECTED") FirewallMode.ALLOW_SELECTED else FirewallMode.BLOCK_SELECTED
-        val dbRulesMap = dbRules.associateBy { it.packageName }
-        apps.map { installedApp ->
-            AppRuleItem(
-                installedApp,
-                appRuleManager.isPackageAllowed(installedApp.packageName, dbRulesMap, mode)
-            )
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val categoryCounts: StateFlow<Map<AppFilter, Int>> = allItems
-        .map { items ->
-            mapOf(
-                AppFilter.ALL to items.size,
-                AppFilter.USER to items.count { !it.app.isSystemApp },
-                AppFilter.SYSTEM to items.count { it.app.isSystemApp },
-                AppFilter.BLOCKED to items.count { !it.isAllowed },
-                AppFilter.ALLOWED to items.count { it.isAllowed }
-            )
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     val appItems: StateFlow<List<AppRuleItem>> = combine(
         _installedApps,
@@ -106,6 +84,31 @@ class ApplicationsViewModel(application: Application) : AndroidViewModel(applica
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** Counts for the filter chips, always over the full (unfiltered) list. */
+    val filterCounts: StateFlow<AppFilterCounts> = combine(
+        _installedApps,
+        dbRulesFlow,
+        modeFlow
+    ) { apps, dbRules, modeString ->
+        val mode = if (modeString == "ALLOW_SELECTED") FirewallMode.ALLOW_SELECTED else FirewallMode.BLOCK_SELECTED
+        val dbRulesMap = dbRules.associateBy { it.packageName }
+
+        var user = 0
+        var system = 0
+        var blocked = 0
+        var allowed = 0
+        apps.forEach { installedApp ->
+            val isAllowed = appRuleManager.isPackageAllowed(installedApp.packageName, dbRulesMap, mode)
+            if (installedApp.isSystemApp) system++ else user++
+            if (isAllowed) allowed++ else blocked++
+        }
+        AppFilterCounts(all = apps.size, user = user, system = system, blocked = blocked, allowed = allowed)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        AppFilterCounts()
+    )
+
     init {
         loadInstalledApps()
     }
@@ -128,20 +131,20 @@ class ApplicationsViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    /** Applies to the currently filtered list, like the prototype's bulk actions. */
-    fun allowAllFiltered() {
-        setAllowedFor(appItems.value, true)
-    }
-
-    fun blockAllFiltered() {
-        setAllowedFor(appItems.value, false)
-    }
-
-    private fun setAllowedFor(items: List<AppRuleItem>, allowed: Boolean) {
-        if (items.isEmpty()) return
+    fun allowAll() {
         viewModelScope.launch(Dispatchers.IO) {
-            val rules = items.map {
-                FirewallRuleEntity(packageName = it.app.packageName, isAllowed = allowed)
+            val rules = _installedApps.value.map {
+                FirewallRuleEntity(packageName = it.packageName, isAllowed = true)
+            }
+            firewallDao.insertOrUpdateRules(rules)
+            VpnController.reloadRules(getApplication())
+        }
+    }
+
+    fun blockAll() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val rules = _installedApps.value.map {
+                FirewallRuleEntity(packageName = it.packageName, isAllowed = false)
             }
             firewallDao.insertOrUpdateRules(rules)
             VpnController.reloadRules(getApplication())

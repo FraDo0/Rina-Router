@@ -1,15 +1,20 @@
 package com.rinaroute.firewall.firewall
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.util.Log
+import com.rinaroute.firewall.apps.AppRepository
+import com.rinaroute.firewall.data.FirewallRuleEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.FileInputStream
@@ -17,37 +22,33 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicLong
 
-/**
- * Reads packets trapped in the dead-end TUN interface and logs them. Every
- * packet entering the TUN is dropped by design (packets are never written
- * back to the interface); blocking itself is enforced by VPN routing.
- */
 class PacketEngine(
-    context: Context,
-    private val onTunClosed: () -> Unit
+    private val context: Context,
+    private val vpnService: VpnService,
+    private val appRuleManager: AppRuleManager = AppRuleManager()
 ) {
     private var engineJob: Job? = null
     private val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val scope = CoroutineScope(Dispatchers.IO)
 
-    // Identifies the active session so a dead-TUN callback from a replaced
-    // interface cannot trigger a spurious re-establish.
-    private val sessionToken = AtomicLong(0)
-
-    // getConnectionOwnerUid is a privileged @SystemApi: once denied it stays
-    // denied. Latch the first SecurityException so high packet rates do not
-    // pay an exception per packet for a lookup that can never succeed.
     @Volatile
-    private var uidLookupAvailable = true
+    private var currentRules: FirewallRules = FirewallRules()
+
+    @Volatile
+    private var currentDbRulesMap: Map<String, FirewallRuleEntity> = emptyMap()
 
     private val connectivityManager = context.getSystemService(ConnectivityManager::class.java)
     private val packageManager = context.packageManager
+    private val appRepository = AppRepository(context)
+
+    fun updateRules(rules: FirewallRules, dbRulesList: List<FirewallRuleEntity> = emptyList()) {
+        this.currentRules = rules
+        this.currentDbRulesMap = dbRulesList.associateBy { it.packageName }
+    }
 
     fun start(vpnInterface: ParcelFileDescriptor) {
         stop()
-        val token = sessionToken.incrementAndGet()
         engineJob = scope.launch(dispatcher) {
             val input = FileInputStream(vpnInterface.fileDescriptor)
             val buffer = ByteBuffer.allocate(32767)
@@ -57,27 +58,33 @@ class PacketEngine(
             while (isActive) {
                 try {
                     buffer.clear()
-                    val length = input.read(buffer.array())
+                    val length = try {
+                        input.read(buffer.array())
+                    } catch (e: Exception) {
+                        -1
+                    }
 
                     if (length <= 0) {
-                        // EOF: the TUN file descriptor was closed underneath us.
-                        Log.w(TAG, "TUN read returned $length; interface appears closed.")
-                        break
+                        delay(20) // Yield CPU to prevent high CPU utilization and overheating
+                        continue
                     }
 
                     buffer.limit(length)
-                    parseAndLog(buffer.array(), length)
+                    val packetBytes = buffer.array()
+
+                    val packetInfo = parseIpPacket(packetBytes, length)
+                    if (packetInfo != null) {
+                        evaluatePacket(packetInfo, length)
+                        // Note: Do NOT write packets back to TUN file descriptor.
+                        // Writing back to TUN causes a loop, high CPU spin and device overheating.
+                        // Trapped packets in TUN are naturally dropped by the kernel.
+                    }
                 } catch (e: Exception) {
-                    if (!isActive) break // Normal shutdown: stop() cancelled us.
-                    Log.w(TAG, "TUN read failed; interface appears closed.", e)
-                    break
+                    if (!isActive) break
+                    delay(50)
                 }
             }
-
             Log.d(TAG, "PacketEngine loop terminated.")
-            if (isActive && sessionToken.get() == token) {
-                onTunClosed()
-            }
         }
     }
 
@@ -86,29 +93,23 @@ class PacketEngine(
         engineJob = null
     }
 
-    private fun parseAndLog(packetBytes: ByteArray, length: Int) {
-        val packetInfo = parseIpPacket(packetBytes, length) ?: return
-
+    private suspend fun evaluatePacket(packetInfo: PacketInfo, packetLength: Int): Boolean {
         val uid = identifyUid(packetInfo)
         val packages = getPackagesForUid(uid)
 
-        // Honest attribution: getConnectionOwnerUid is a privileged system API
-        // and normally fails for a third-party app, so most packets log as
-        // "Unattributed" rather than pretending to know the source app.
-        val appName = when {
-            packages.isNotEmpty() -> try {
-                packageManager.getApplicationLabel(
-                    packageManager.getApplicationInfo(packages.first(), 0)
-                ).toString()
+        val isAllowed = appRuleManager.isUidAllowed(packages, currentDbRulesMap, currentRules.mode)
+
+        val appName = if (packages.isNotEmpty()) {
+            try {
+                val appInfo = packageManager.getApplicationInfo(packages.first(), 0)
+                packageManager.getApplicationLabel(appInfo).toString()
             } catch (e: Exception) {
                 packages.first()
             }
-            uid == Process.INVALID_UID -> "Unattributed (UID lookup unavailable)"
-            else -> "System / Kernel (UID $uid)"
+        } else {
+            "System / Kernel (UID $uid)"
         }
 
-        // Every packet reaching this engine is dropped, so it is by definition
-        // a blocked connection attempt.
         ConnectionLogger.logConnection(
             ConnectionLog(
                 packageName = packages.firstOrNull() ?: "uid_$uid",
@@ -116,9 +117,12 @@ class PacketEngine(
                 protocol = packetInfo.protocolName,
                 destAddress = packetInfo.destAddress,
                 destPort = packetInfo.destPort,
-                isAllowed = false
+                isAllowed = isAllowed,
+                bytes = packetLength.toLong()
             )
         )
+
+        return isAllowed
     }
 
     private fun identifyUid(packetInfo: PacketInfo): Int {
@@ -133,9 +137,6 @@ class PacketEngine(
                 localSocket,
                 remoteSocket
             )
-        } catch (e: SecurityException) {
-            uidLookupAvailable = false
-            Process.INVALID_UID
         } catch (e: Exception) {
             Process.INVALID_UID
         }
@@ -186,31 +187,27 @@ class PacketEngine(
                 destPort = destPort
             )
         } else if (version == 6 && length >= 40) {
-            val nextHeader = buffer[6].toInt() and 0xFF
-            val isExtensionHeader = nextHeader == 0 || nextHeader == 43 ||
-                    nextHeader == 44 || nextHeader == 51 || nextHeader == 60
-
+            val protocolCode = buffer[6].toInt() and 0xFF
             val srcIp = InetAddress.getByAddress(buffer.copyOfRange(8, 24)).hostAddress ?: return null
             val destIp = InetAddress.getByAddress(buffer.copyOfRange(24, 40)).hostAddress ?: return null
 
             var srcPort = 0
             var destPort = 0
-            if (!isExtensionHeader && (nextHeader == 6 || nextHeader == 17) && length >= 44) {
+            if ((protocolCode == 6 || protocolCode == 17) && length >= 44) {
                 srcPort = ((buffer[40].toInt() and 0xFF) shl 8) or (buffer[41].toInt() and 0xFF)
                 destPort = ((buffer[42].toInt() and 0xFF) shl 8) or (buffer[43].toInt() and 0xFF)
             }
 
-            val protoName = when {
-                isExtensionHeader -> "IPv6(ext-header)"
-                nextHeader == 6 -> "TCP"
-                nextHeader == 17 -> "UDP"
-                nextHeader == 58 -> "ICMPv6"
-                else -> "IPv6($nextHeader)"
+            val protoName = when (protocolCode) {
+                6 -> "TCP"
+                17 -> "UDP"
+                58 -> "ICMPv6"
+                else -> "IPv6($protocolCode)"
             }
 
             PacketInfo(
                 version = 6,
-                protocolCode = nextHeader,
+                protocolCode = protocolCode,
                 protocolName = protoName,
                 srcAddress = srcIp,
                 srcPort = srcPort,

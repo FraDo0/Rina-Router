@@ -17,6 +17,8 @@ class PreferencesRepository(private val context: Context) {
     companion object {
         val KEY_FIREWALL_MODE = stringPreferencesKey("firewall_mode") // "BLOCK_SELECTED" or "ALLOW_SELECTED"
         val KEY_VPN_ACTIVE = booleanPreferencesKey("vpn_active")
+        val KEY_IPV6_ENABLED = booleanPreferencesKey("ipv6_enabled")
+        val KEY_BLOCK_SYSTEM_APPS = booleanPreferencesKey("block_system_apps_default")
         val KEY_AUTO_START_BOOT = booleanPreferencesKey("auto_start_boot")
         val KEY_LOG_BLOCKED_ONLY = booleanPreferencesKey("log_blocked_only")
     }
@@ -27,6 +29,10 @@ class PreferencesRepository(private val context: Context) {
 
     val isVpnActiveFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[KEY_VPN_ACTIVE] ?: false
+    }
+
+    val isIpv6EnabledFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_IPV6_ENABLED] ?: true
     }
 
     val autoStartOnBootFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -46,6 +52,12 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setVpnActive(active: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[KEY_VPN_ACTIVE] = active
+        }
+    }
+
+    suspend fun setIpv6Enabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_IPV6_ENABLED] = enabled
         }
     }
 
