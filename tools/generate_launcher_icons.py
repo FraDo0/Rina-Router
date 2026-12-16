@@ -4,6 +4,7 @@
 Source : design/Rina-Router.png (1024x1024, transparent PNG).
 Output : app/src/main/res/mipmap-<density>/{ic_launcher,ic_launcher_round,
          ic_launcher_background,ic_launcher_foreground,ic_logo}.png
+         play-store-icon-512.png (repo root, Play Console icon)
 
 Requires Pillow:  python3 -m pip install pillow
 Run from the repo root:  python3 tools/generate_launcher_icons.py
@@ -15,6 +16,7 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "design", "Rina-Router.png")
 RES = os.path.join(ROOT, "Rina Route", "app", "src", "main", "res")
+PLAY_ICON = os.path.join(ROOT, "play-store-icon-512.png")
 
 DENSITIES = [("mdpi", 1), ("hdpi", 1.5), ("xhdpi", 2), ("xxhdpi", 3), ("xxxhdpi", 4)]
 
@@ -24,6 +26,8 @@ ART_DP = 96       # artwork size inside the adaptive canvas (fills the 72dp mask
 
 MONO_THRESHOLD = 120  # luminance above the dark field that counts as emblem
 MONO_MARGIN = 0.08    # crop the tile's bright rim away (fraction of the tile)
+
+PLAY_SIZE = 512  # Play Console icon asset
 
 
 def circle_mask(size):
@@ -107,6 +111,12 @@ def main():
         glyph.putalpha(mono.resize((inner, inner), Image.LANCZOS))
         themed.paste(glyph, ((canvas - inner) // 2, (canvas - inner) // 2), glyph)
         save(themed, os.path.join(folder, "ic_launcher_monochrome.png"))
+
+    # Play Store icon: the whole source canvas - transparent margin included -
+    # scaled to 512x512, which is the layout the existing asset uses.
+    play = src.resize((PLAY_SIZE, PLAY_SIZE), Image.LANCZOS)
+    play.save(PLAY_ICON, "PNG", optimize=True)
+    print(" ", os.path.relpath(PLAY_ICON, ROOT), play.size)
 
 
 if __name__ == "__main__":
