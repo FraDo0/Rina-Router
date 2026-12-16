@@ -14,7 +14,7 @@ Please report security issues privately. **Do not open a public issue for a vuln
 **Preferred — GitHub private vulnerability reporting:**
 <https://github.com/FraDo0/Rina-Router/security/advisories/new>
 
-**Email:** REPLACE_ME_SECURITY_EMAIL
+**Email:** fbayanado@gmail.com
 
 If private reporting is not enabled on the repository yet, use the email address above.
 
