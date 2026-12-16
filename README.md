@@ -31,6 +31,13 @@ Because dropped packets are never answered, a blocked app doesn't get an error s
 - **Obsidian / Emerald themes** — dark and light, switchable in-app
 - **No internet permission abuse** — the app itself collects nothing and phones home nowhere
 
+## App showcase
+
+| Theme | Not connected | Connected |
+| --- | --- | --- |
+| **Emerald** | <img src="docs/emerald1.jpg" width="250" alt="Emerald theme, firewall paused"> | <img src="docs/emerald2.jpg" width="250" alt="Emerald theme, shield armed"> |
+| **Obsidian** | <img src="docs/obsidian1.jpg" width="250" alt="Obsidian theme, firewall paused"> | <img src="docs/obsidian2.jpg" width="250" alt="Obsidian theme, shield armed"> |
+
 ## Tech stack
 
 | Layer | Choice |
