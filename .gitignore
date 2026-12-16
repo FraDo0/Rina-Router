@@ -25,6 +25,9 @@ keystore.properties
 *.ap_
 release/
 
+# Local-only working files (prototypes, scratch assets)
+local/
+
 # Profiling & crash artifacts
 *.hprof
 
