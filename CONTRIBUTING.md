@@ -133,4 +133,5 @@ By participating you agree to abide by the [Code of Conduct](CODE_OF_CONDUCT.md)
 
 ## Questions
 
-REPLACE_ME_CONTACT_EMAIL
+fbayanado@gmail.com
+
