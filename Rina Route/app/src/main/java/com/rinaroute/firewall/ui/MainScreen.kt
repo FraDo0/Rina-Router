@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,18 +43,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rinaroute.firewall.R
 import com.rinaroute.firewall.ui.apps.ApplicationsScreen
 import com.rinaroute.firewall.ui.dashboard.DashboardScreen
 import com.rinaroute.firewall.ui.logs.ConnectionLogsScreen
 import com.rinaroute.firewall.ui.settings.SettingsScreen
 import com.rinaroute.firewall.ui.theme.Emerald500
-import com.rinaroute.firewall.ui.theme.Teal600
 import com.rinaroute.firewall.ui.theme.ThemeController
 import com.rinaroute.firewall.vpn.VpnController
 import com.rinaroute.firewall.vpn.VpnState
@@ -122,21 +122,12 @@ private fun AppHeader(isRunning: Boolean) {
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Emblem: emerald gradient squircle with shield
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Brush.linearGradient(listOf(Emerald500, Teal600))),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Shield,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(16.dp)
-            )
-        }
+        // Emblem: the app logo tile
+        Image(
+            painter = painterResource(R.mipmap.ic_logo),
+            contentDescription = null,
+            modifier = Modifier.size(32.dp)
+        )
 
         Spacer(modifier = Modifier.width(10.dp))
 

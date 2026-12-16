@@ -3,7 +3,7 @@
 
 Source : design/Rina-Router.png (1024x1024, transparent PNG).
 Output : app/src/main/res/mipmap-<density>/{ic_launcher,ic_launcher_round,
-         ic_launcher_background,ic_launcher_foreground}.png
+         ic_launcher_background,ic_launcher_foreground,ic_logo}.png
 
 Requires Pillow:  python3 -m pip install pillow
 Run from the repo root:  python3 tools/generate_launcher_icons.py
@@ -78,6 +78,11 @@ def main():
         legacy = int(round(LEGACY_DP * d))
         art = tile.resize((legacy, legacy), Image.LANCZOS)
         save(art, os.path.join(folder, "ic_launcher.png"))
+
+        # In-app logo: the same tight crop under its own name, so the
+        # adaptive-icon XML in mipmap-anydpi-v26 cannot shadow the bitmap
+        # when the UI loads it with painterResource().
+        save(art, os.path.join(folder, "ic_logo.png"))
 
         round_art = art.copy()
         round_art.putalpha(
