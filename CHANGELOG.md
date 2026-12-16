@@ -17,9 +17,8 @@ empty "## [Unreleased]" heading above it with nothing under it.
 - **Release documentation restyled** — the README, Code of Conduct, Contributing,
   Security and Privacy guides now follow the Rina Proxy house style, and the
   contact address is filled in for contributions and security reports.
-- **Play Store icon regenerated** — `play-store-icon-512.png` is now produced
-  from the current logo artwork by `tools/generate_launcher_icons.py`, so the
-  listing icon and the in-app logo can no longer drift apart.
+- **Play Store icon regenerated** — the 512×512 listing icon was rebuilt from
+  the current logo artwork, so the store listing and the in-app logo match.
 - Version card reads *Rina Route v1.0.4 · Developed By: FraDo*
   (`versionName` 1.0.4, `versionCode` 5).
 
