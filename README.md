@@ -2,7 +2,7 @@
 
 **Local VPN app-level firewall for Android** — decide, app by app, which software on your phone is allowed to reach the internet.
 
-v1.0.2 · Developed By: FraDo
+v1.0.3 · Developed By: FraDo
 
 ---
 
@@ -129,7 +129,7 @@ This produces:
 
 | File | Purpose |
 | --- | --- |
-| `release/Rina-Route-v1.0.2.apk` | the signed, installable APK |
+| `release/Rina-Route-v1.0.3.apk` | the signed, installable APK |
 | `release/SHA256SUMS.txt` | checksum for users to verify the download |
 | `release/RELEASE_NOTES.md` | the CHANGELOG section for this version |
 

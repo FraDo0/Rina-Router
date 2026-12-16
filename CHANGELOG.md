@@ -4,6 +4,15 @@ All notable changes to Rina Route are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to semantic versioning.
 
+## [1.0.3] — 2026-12-16
+
+### Changed
+- **The new logo now appears inside the app** — the header emblem next to the
+  app name and the icon in the settings version card both use the Rina Route
+  logo tile instead of the old shield / info glyphs.
+- Version card reads *Rina Route v1.0.3 · Developed By: FraDo*
+  (`versionName` 1.0.3, `versionCode` 4).
+
 ## [1.0.2] — 2026-12-16
 
 ### Added
