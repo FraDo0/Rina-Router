@@ -47,11 +47,6 @@ Rina Route is not directed at children and collects no personal information from
 Material changes will be published in the repository and in the release notes of the version
 that introduces them.
 
-## Contact
-
-Questions about this policy: REPLACE_ME_PRIVACY_EMAIL
-
-The published version of this policy lives at: REPLACE_ME_PRIVACY_URL
 
 <!--
 For Google Play and F-Droid this file has to be reachable at a public URL.
