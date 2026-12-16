@@ -11,6 +11,22 @@ empty "## [Unreleased]" heading above it with nothing under it.
 
 ## [Unreleased]
 
+## [1.0.4] — 2026-12-16
+
+### Changed
+- **Release documentation restyled** — the README, Code of Conduct, Contributing,
+  Security and Privacy guides now follow the Rina Proxy house style, and the
+  contact address is filled in for contributions and security reports.
+- **Play Store icon regenerated** — `play-store-icon-512.png` is now produced
+  from the current logo artwork by `tools/generate_launcher_icons.py`, so the
+  listing icon and the in-app logo can no longer drift apart.
+- Version card reads *Rina Route v1.0.4 · Developed By: FraDo*
+  (`versionName` 1.0.4, `versionCode` 5).
+
+### Internal
+- Local prototype files moved into the git-ignored `local/` folder so the
+  tracked tree only holds what the project actually ships.
+
 ## [1.0.3] — 2026-12-16
 
 ### Changed
