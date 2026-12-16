@@ -23,6 +23,7 @@ keystore.properties
 *.apk
 *.aab
 *.ap_
+release/
 
 # Profiling & crash artifacts
 *.hprof

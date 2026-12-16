@@ -2,7 +2,7 @@
 
 **Local VPN app-level firewall for Android** — decide, app by app, which software on your phone is allowed to reach the internet.
 
-v1.0.1 · Developed By: FraDo
+v1.0.2 · Developed By: FraDo
 
 ---
 
@@ -61,6 +61,9 @@ Because dropped packets are never answered, a blocked app doesn't get an error s
 │       ├── firewall/                 # PacketEngine, AppRuleManager, ConnectionLogger
 │       ├── ui/                       # Compose screens: dashboard, apps, logs, settings
 │       └── vpn/                      # FirewallVpnService (TUN), BootReceiver
+├── design/                           # source artwork (Rina-Router.png)
+├── docs/                             # screenshots used in this README
+└── tools/                            # icon generator + release scripts
 ```
 
 ## Building
@@ -83,6 +86,64 @@ Install on a connected device:
 ```bash
 adb install -r "Rina Route/app/build/outputs/apk/debug/app-debug.apk"
 ```
+
+## Release build (signed APK)
+
+Release APKs are signed with a keystore you own. The credentials never enter
+git — they live in `Rina Route/keystore.properties`, which is git-ignored.
+
+**1. Create the keystore + signing config** (one command; you type the
+passwords, they are never echoed or written to your shell history):
+
+```bash
+./tools/create-keystore.sh          # Linux / macOS
+# or: powershell -ExecutionPolicy Bypass -File tools\create-keystore.ps1
+```
+
+It writes two git-ignored files next to the Gradle build files:
+
+| File | What |
+| --- | --- |
+| `Rina Route/rina-route-release.jks` | the keystore (4096-bit RSA, 27-year validity) |
+| `Rina Route/keystore.properties` | `storeFile` / `storePassword` / `keyAlias` / `keyPassword` |
+
+Do it by hand instead? Copy `keystore.properties.example` → `keystore.properties`
+and fill in the four values, then create the keystore with `keytool`:
+
+```bash
+keytool -genkeypair -v \
+  -keystore "Rina Route/rina-route-release.jks" \
+  -alias rina-route \
+  -keyalg RSA -keysize 4096 -validity 10000 \
+  -storetype JKS
+```
+
+**2. Build and stage:**
+
+```bash
+./tools/build-release.sh          # Linux / macOS
+# or: powershell -ExecutionPolicy Bypass -File tools\build-release.ps1
+```
+
+This produces:
+
+| File | Purpose |
+| --- | --- |
+| `release/Rina-Route-v1.0.2.apk` | the signed, installable APK |
+| `release/SHA256SUMS.txt` | checksum for users to verify the download |
+| `release/RELEASE_NOTES.md` | the CHANGELOG section for this version |
+
+If `keystore.properties` is missing or points at a keystore that isn't there,
+the build still succeeds but the APK is **unsigned** — the build prints a
+warning and names the file `app-release-unsigned.apk`.
+
+**3. Publish:** commit the source changes, tag the version, push, then upload
+the APK and `SHA256SUMS.txt` as assets on the
+[GitHub Releases page](https://github.com/FraDo0/Rina-Router/releases).
+
+> `keystore.properties`, `*.jks`, `*.keystore` and `release/` are git-ignored.
+> Keep the keystore backed up outside the repository — losing it means you can
+> never update the app on a device that already has it installed.
 
 ## Usage
 

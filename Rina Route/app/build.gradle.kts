@@ -1,8 +1,31 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+// Signing credentials live in <project root>/keystore.properties (git-ignored).
+// Copy keystore.properties.example -> keystore.properties and fill it in.
+// Without that file (or without the keystore it points at) the release build
+// still works, but the APK is UNSIGNED — so say so loudly.
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}
+val storeFilePath = keystoreProperties.getProperty("storeFile")
+val keystoreFile = storeFilePath?.let { rootProject.file(it) }
+val hasSigningConfig = keystoreFile != null && keystoreFile.exists()
+
+if (keystorePropertiesFile.exists() && !hasSigningConfig) {
+    logger.warn(
+        "WARNING: keystore.properties exists but the keystore it points at is missing " +
+            "(${storeFilePath ?: "<no storeFile>"}) — building an UNSIGNED release APK. " +
+            "Run tools/create-keystore.sh (or create-keystore.ps1) first."
+    )
 }
 
 android {
@@ -13,8 +36,8 @@ android {
         applicationId = "com.rinaroute.firewall"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -22,13 +45,29 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasSigningConfig) {
+            create("release") {
+                // storeFile path is resolved relative to <project root>
+                storeFile = keystoreFile
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasSigningConfig) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

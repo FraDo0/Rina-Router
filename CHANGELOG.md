@@ -4,6 +4,21 @@ All notable changes to Rina Route are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to semantic versioning.
 
+## [1.0.2] — 2026-12-16
+
+### Added
+- **New app logo** — the launcher icon was redesigned as a dedicated
+  Rina Route mark (rounded-square tile, transparent PNG) and shipped for every
+  density: adaptive icon (Android 8+) with a themed-icon (monochrome) layer,
+  plus legacy square and round icons for older launchers.
+- **Signed release builds** — release APKs are now signed with a project
+  keystore and published on GitHub Releases with a SHA-256 checksum file.
+
+### Changed
+- Release builds now run R8 code shrinking and resource shrinking.
+- Version card reads *Rina Route v1.0.2 · Developed By: FraDo*
+  (`versionName` 1.0.2, `versionCode` 3).
+
 ## [1.0.1] — 2026-12-15
 
 ### Added
