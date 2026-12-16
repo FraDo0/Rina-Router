@@ -1,170 +1,202 @@
-# Rina Route
+<p align="center">
+  <img src="design/Rina-Router.png" width="180" alt="Rina Route logo">
+</p>
 
-**Local VPN app-level firewall for Android** — decide, app by app, which software on your phone is allowed to reach the internet.
+<h1 align="center">Rina Route</h1>
 
-v1.0.3 · Developed By: FraDo
+<p align="center">
+  A local VPN app-level firewall for Android: decide, app by app, which software on your
+  phone is allowed to reach the internet. Built with Kotlin, Jetpack Compose and Material 3.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg"></a>
+  <a href="https://github.com/FraDo0/Rina-Router/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/FraDo0/Rina-Router?label=Latest%20release&sort=semver"></a>
+</p>
 
 ---
 
 ## What it is
 
-Rina Route is an offline-first firewall that runs as a local VPN on your device. No root, no cloud, no accounts, no telemetry — every packet is evaluated on-device and nothing about you ever leaves the phone.
+Rina Route is an offline-first firewall that runs as a local VPN on your device. No root, no
+cloud, no accounts, no telemetry — every packet is evaluated on-device and nothing about you
+ever leaves the phone.
 
-When the shield is armed, Android routes the traffic of **blocked** apps into a local TUN interface instead of the real network. Rina Route inspects what arrives, attributes it to the app that sent it, and drops it.
+When the shield is armed, Android routes the traffic of **blocked** apps into a local TUN
+interface instead of the real network. Rina Route inspects what arrives, attributes it to the
+app that sent it, and drops it.
+
+Because dropped packets are never answered, a blocked app doesn't get an error screen — it
+simply finds no network.
 
 ## How it works
 
-1. **Route** — Apps marked *blocked* are steered into a local VPN tunnel (`TUN0`) using Android's `VpnService`. No root required.
-2. **Inspect** — The packet engine parses every IPv4/IPv6 packet (TCP, UDP, ICMP), resolves the owning app by UID, and checks it against your allow/block rules (Room + DataStore).
-3. **Drop** — Intercepted packets are logged, then dropped. They are **never written back** to the tunnel.
-
-Because dropped packets are never answered, a blocked app doesn't get an error screen — it simply finds no network.
+1. **Route** — apps marked *blocked* are steered into a local VPN tunnel (`TUN0`) using
+   Android's `VpnService`. No root required.
+2. **Inspect** — the packet engine parses every IPv4/IPv6 packet (TCP, UDP, ICMP), resolves the
+   owning app by UID, and checks it against your allow/block rules (Room + DataStore).
+3. **Drop** — intercepted packets are logged, then dropped. They are **never written back** to
+   the tunnel.
 
 ## Features
 
-- **Per-app firewall rules** — allow or block internet access for any installed app, individually or in bulk
-- **Two firewall modes** — *Block Selected* (default-deny only the chosen) and *Allow Selected* (strict whitelist)
-- **Live dashboard** — shield orb to arm/pause, rolling **MB/s throughput** badge, 15-second KB/s sparkline, blocked/allowed/total counters
-- **Connection logs** — live packet stream with LIVE/PAUSED freeze and auto-scroll-to-live; tap any entry for the packet inspector (destination socket, transport stack, timestamp) and toggle its app's rule on the spot
-- **IPv6 dual-stack** filtering (toggleable)
-- **Auto-start on boot** (toggleable)
+- **Per-app firewall rules** — allow or block internet access for any installed app,
+  individually or in bulk
+- **Two firewall modes** — *Block Selected* (default-deny only the chosen apps) and *Allow
+  Selected* (a strict whitelist)
+- **Dead-end tunnel** — captured packets are parsed, attributed and dropped; they never get
+  written back, so a blocked app finds no network instead of an error screen
+- **Live dashboard** — shield orb to arm and pause the firewall, a rolling **MB/s** throughput
+  badge, a 15-second KB/s sparkline and blocked / allowed / total counters
+- **Connection logs** — a live packet stream with LIVE / PAUSED freeze and auto-scroll-to-live;
+  tap any entry for the packet inspector (destination socket, transport stack, timestamp) and
+  toggle that app's rule on the spot
+- **IPv6 dual-stack filtering** — toggleable, with the matching entries in the log view
+- **Auto-start on boot** — optional, off by default
 - **Obsidian / Emerald themes** — dark and light, switchable in-app
-- **No internet permission abuse** — the app itself collects nothing and phones home nowhere
+- **Nothing leaves the device** — no analytics, no telemetry, no crash reporting, no server
 
-## App showcase
+## Screenshots
 
-| Theme | Not connected | Connected |
-| --- | --- | --- |
-| **Emerald** | <img src="docs/emerald1.jpg" width="250" alt="Emerald theme, firewall paused"> | <img src="docs/emerald2.jpg" width="250" alt="Emerald theme, shield armed"> |
-| **Obsidian** | <img src="docs/obsidian1.jpg" width="250" alt="Obsidian theme, firewall paused"> | <img src="docs/obsidian2.jpg" width="250" alt="Obsidian theme, shield armed"> |
+### Themes & firewall states
 
-## Tech stack
+| Emerald Theme (Paused) | Emerald Theme (Armed) |
+|:----------------------:|:---------------------:|
+| ![Emerald Paused](docs/emerald1.jpg) | ![Emerald Armed](docs/emerald2.jpg) |
 
-| Layer | Choice |
-| --- | --- |
-| Language | Kotlin 2.0, JDK 17 |
-| UI | Jetpack Compose (BOM 2024.08.00), Material 3, Navigation Compose |
-| Architecture | MVVM (ViewModel + StateFlow), single-activity |
-| Persistence | Room 2.6.1 (KSP) for rules, DataStore Preferences for settings |
-| Async | Kotlin Coroutines |
-| Images | Coil 2.7 |
-| Build | Gradle 9.6.0, AGP 8.5.2 |
+| Obsidian Theme (Paused) | Obsidian Theme (Armed) |
+|:-----------------------:|:----------------------:|
+| ![Obsidian Paused](docs/obsidian1.jpg) | ![Obsidian Armed](docs/obsidian2.jpg) |
 
-## Project structure
+## Downloads
 
-```
-.
-├── Rina Route/                       # Android Studio project
-│   └── app/src/main/java/com/rinaroute/firewall/
-│       ├── apps/                     # installed-app scanning
-│       ├── data/                     # Room database, DAOs, DataStore
-│       ├── firewall/                 # PacketEngine, AppRuleManager, ConnectionLogger
-│       ├── ui/                       # Compose screens: dashboard, apps, logs, settings
-│       └── vpn/                      # FirewallVpnService (TUN), BootReceiver
-├── design/                           # source artwork (Rina-Router.png)
-├── docs/                             # screenshots used in this README
-└── tools/                            # icon generator + release scripts
-```
+- **GitHub Releases** — <https://github.com/FraDo0/Rina-Router/releases/latest>
+  Each release contains the signed APK and a `SHA256SUMS.txt` checksum file.
+
+## Requirements
+
+- Android 8.0 (API 26) or newer
+- A device that supports VPN clients (`VpnService`)
+- For development: JDK 17, Android SDK with platform 35
 
 ## Building
 
-Requirements: JDK 17 and the Android SDK (API 35).
-
 ```bash
-# point local.properties at your SDK (or set ANDROID_HOME)
-echo "sdk.dir=/path/to/Android/Sdk" > local.properties
+# Clone the repository
+git clone https://github.com/FraDo0/Rina-Router.git
+cd Rina-Router
 
-# debug build
-./gradlew :app:assembleDebug
+# Point the SDK at your installation (the Gradle project lives in "Rina Route/")
+echo "sdk.dir=/path/to/Android/Sdk" > "Rina Route/local.properties"
 
-# APK lands here
-Rina Route/app/build/outputs/apk/debug/app-debug.apk
+# Build the debug APK
+cd "Rina Route" && ./gradlew :app:assembleDebug
 ```
 
-Install on a connected device:
+The APK lands in `Rina Route/app/build/outputs/apk/debug/app-debug.apk`. Install it on a
+connected device with:
 
 ```bash
 adb install -r "Rina Route/app/build/outputs/apk/debug/app-debug.apk"
 ```
 
-## Release build (signed APK)
+### Signing a release build
 
-Release APKs are signed with a keystore you own. The credentials never enter
-git — they live in `Rina Route/keystore.properties`, which is git-ignored.
+The release variant reads its signing key from `Rina Route/keystore.properties`, which is
+git-ignored. See [CONTRIBUTING.md](CONTRIBUTING.md#signing-a-release-build) for the setup and
+for how a release is cut.
 
-**1. Create the keystore + signing config** (one command; you type the
-passwords, they are never echoed or written to your shell history):
+## Architecture
 
-```bash
-./tools/create-keystore.sh          # Linux / macOS
-# or: powershell -ExecutionPolicy Bypass -File tools\create-keystore.ps1
+```
+.
+├── Rina Route/                        # Android Studio / Gradle project
+│   └── app/src/main/java/com/rinaroute/firewall/
+│       ├── apps/                      # installed-app scanning and per-app icons
+│       ├── data/                      # Room database, DAOs, DataStore settings
+│       ├── firewall/                  # PacketEngine, AppRuleManager, ConnectionLogger
+│       ├── ui/                        # Compose screens: dashboard, apps, logs, settings
+│       └── vpn/                       # FirewallVpnService (TUN), BootReceiver, VpnController
+├── design/                            # source artwork (Rina-Router.png)
+├── docs/                              # screenshots used in this README
+└── tools/                             # icon generator and release scripts
 ```
 
-It writes two git-ignored files next to the Gradle build files:
+## Key components
 
-| File | What |
-| --- | --- |
-| `Rina Route/rina-route-release.jks` | the keystore (4096-bit RSA, 27-year validity) |
-| `Rina Route/keystore.properties` | `storeFile` / `storePassword` / `keyAlias` / `keyPassword` |
+### VPN service (`FirewallVpnService`)
 
-Do it by hand instead? Copy `keystore.properties.example` → `keystore.properties`
-and fill in the four values, then create the keystore with `keytool`:
+Establishes the local TUN interface, reads packets from it, hands them to the packet engine and
+keeps the foreground notification alive while the firewall is armed.
+
+### Packet engine (`PacketEngine`)
+
+Parses IPv4/IPv6 packets (TCP, UDP, ICMP), resolves the owning app by UID and asks the rule
+manager whether the packet may pass. Blocked packets are logged and dropped — never written
+back to the tunnel.
+
+### Rule manager (`AppRuleManager`)
+
+Holds the allow/block decision for a UID in the active mode (*Block Selected* or *Allow
+Selected*) and hands it to the engine.
+
+### Connection logger (`ConnectionLogger`)
+
+Keeps the live buffer of connection entries that the Logs tab renders, together with the
+counters on the dashboard.
+
+## Tech stack
+
+| Layer | Choice |
+|-------|--------|
+| Language | Kotlin 2.0, JDK 17 |
+| UI | Jetpack Compose (BOM 2024.08.00), Material 3, Navigation Compose |
+| Architecture | MVVM (ViewModel + StateFlow), single activity |
+| Persistence | Room 2.6.1 (KSP) for rules, DataStore Preferences for settings |
+| Async | Kotlin Coroutines |
+| Build | Gradle 9.6.0, AGP 8.5.2 |
+
+## Security
+
+- The firewall is local: Rina Route makes no connection of its own, so there is no server and
+  no account to compromise.
+- Blocked traffic never leaves the device — it is dropped in the tunnel, never forwarded.
+- The app collects nothing: no analytics, no telemetry, no crash reporting.
+
+See [SECURITY.md](SECURITY.md) for the security model and how to report a vulnerability, and
+[PRIVACY.md](PRIVACY.md) for what is stored and what leaves your device.
+
+## Testing
 
 ```bash
-keytool -genkeypair -v \
-  -keystore "Rina Route/rina-route-release.jks" \
-  -alias rina-route \
-  -keyalg RSA -keysize 4096 -validity 10000 \
-  -storetype JKS
+cd "Rina Route"
+
+# Run unit tests
+./gradlew test
+
+# Run instrumented tests (requires device/emulator)
+./gradlew connectedAndroidTest
 ```
 
-**2. Build and stage:**
+The project does not ship automated tests yet — the commands are here for the ones that follow.
 
-```bash
-./tools/build-release.sh          # Linux / macOS
-# or: powershell -ExecutionPolicy Bypass -File tools\build-release.ps1
-```
+## Contributing
 
-This produces:
-
-| File | Purpose |
-| --- | --- |
-| `release/Rina-Route-v1.0.3.apk` | the signed, installable APK |
-| `release/SHA256SUMS.txt` | checksum for users to verify the download |
-| `release/RELEASE_NOTES.md` | the CHANGELOG section for this version |
-
-If `keystore.properties` is missing or points at a keystore that isn't there,
-the build still succeeds but the APK is **unsigned** — the build prints a
-warning and names the file `app-release-unsigned.apk`.
-
-**3. Publish:** commit the source changes, tag the version, push, then upload
-the APK and `SHA256SUMS.txt` as assets on the
-[GitHub Releases page](https://github.com/FraDo0/Rina-Router/releases).
-
-> `keystore.properties`, `*.jks`, `*.keystore` and `release/` are git-ignored.
-> Keep the keystore backed up outside the repository — losing it means you can
-> never update the app on a device that already has it installed.
-
-## Usage
-
-1. Launch **Rina Route** and grant the VPN permission when prompted.
-2. Tap the shield orb to arm the firewall.
-3. Open the **Apps** tab and mark which apps get internet (or don't, depending on mode).
-4. Pick the mode in **Settings** — *Block Selected* (default) or *Allow Selected* (strict).
-5. Watch live traffic in **Dashboard** and drill into individual connections in **Logs**.
-
-## Permissions & privacy
-
-| Permission | Why |
-| --- | --- |
-| `BIND_VPN_SERVICE` | Runs the local filtering tunnel |
-| `QUERY_ALL_PACKAGES` | Lists installed apps so you can set rules per app |
-| `FOREGROUND_SERVICE` (+ special use) | Keeps the firewall alive while armed |
-| `POST_NOTIFICATIONS` | Shows the persistent "shield armed" notification |
-| `RECEIVE_BOOT_COMPLETED` | Optional auto-start on boot |
-
-Rina Route has no analytics, no ads, no network endpoints of its own. Rules, logs and counters live only on your device.
+Pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
-Released under the [MIT License](LICENSE) · © 2026 FraDo
+MIT License — see [LICENSE](LICENSE) for details.
+
+## Developer
+
+**Francis Bayanado**
+GitHub: [@FraDo0](https://github.com/FraDo0)
+
+## Acknowledgments
+
+- Android `VpnService` API documentation
+- Kotlin Coroutines for async flow control
+- Jetpack Compose & Material 3 for the UI
+- Room and DataStore for local persistence

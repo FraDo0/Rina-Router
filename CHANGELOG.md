@@ -4,6 +4,13 @@ All notable changes to Rina Route are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to semantic versioning.
 
+<!--
+To cut the next release: rename the heading below to "## [x.y.z] — YYYY-MM-DD" and add an
+empty "## [Unreleased]" heading above it with nothing under it.
+-->
+
+## [Unreleased]
+
 ## [1.0.3] — 2026-12-16
 
 ### Changed
